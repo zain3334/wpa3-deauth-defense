@@ -1,0 +1,4 @@
+{
+  "window_ms": 500,
+  "burst": {"limit": 20, "seconds": 1}
+}
