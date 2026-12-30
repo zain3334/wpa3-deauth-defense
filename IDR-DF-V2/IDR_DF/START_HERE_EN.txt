@@ -1,0 +1,89 @@
+IDR-DF — Unified V2 Laboratory and Analysis Package
+==================================================
+Purpose: To run the project again on a clean Ubuntu Desktop VM without mixing versions.
+This package runs V2 only. There is no option to run an older version or compare two versions.
+All laboratory networking operations are restricted to virtual Wi-Fi interfaces, and monitoring is passive.
+The package does not perform packet injection, transmit forged frames, or implement automatic recovery.
+
+1. Installation (One-Time Setup)
+--------------------------------
+Use Ubuntu Desktop 24.04 LTS in VMware, with an internet connection for installation.
+Extract the archive into your home directory so that the IDR_DF folder is directly inside it. From a terminal:
+cd ~/IDR_DF
+bash install.sh
+python3 -m unittest discover -s tests -v
+If the Wireshark installer asks whether non-root users should be allowed to capture packets, select Yes.
+Log out of Ubuntu and log back in if your group membership has changed.
+If you encounter "Permission denied", verify that your user belongs to the wireshark group (id -nG).
+The laboratory user can be added to the group using sudo usermod -aG wireshark "$USER", followed by logging out and back in.
+If apt update fails because of DNS problems, fix Ubuntu's internet connection first.
+If mac80211_hwsim cannot be installed, an Ubuntu kernel supporting the module is required.
+
+2. Offline Analysis (Without Running the Network)
+-------------------------------------------------
+cd ~/IDR_DF
+python3 src/run_analysis.py --pcap data/normal_lab.pcapng
+python3 src/run_analysis.py --features data/Deauth_features.csv
+xdg-open results
+The first file is the supplied normal traffic recording. The second contains features previously extracted from the research Deauth recording; it does not contain raw packets.
+After transferring the original Deauth.pcap file from the old VM to IDR_DF/data, it can be analyzed using:
+python3 src/run_analysis.py --pcap data/Deauth.pcap
+Neither Demo mode nor the virtual laboratory is required for these experiments.
+
+3. Running the Virtual Environment (Live)
+-----------------------------------------
+From your home directory, at the beginning of a new laboratory session only:
+cd ~/IDR_DF
+bash lab/src/setup_lab.sh
+
+Terminal 1 (Access Point — leave it open):
+cd ~/IDR_DF
+bash lab/src/start_ap.sh
+Wait for AP-ENABLED.
+
+Terminal 2 (Passive Monitor — leave Wireshark open):
+cd ~/IDR_DF
+bash lab/src/start_attacker.sh
+
+Terminal 3 (Client — leave it open):
+cd ~/IDR_DF
+bash lab/src/start_client.sh
+Wait for CTRL-EVENT-CONNECTED.
+
+Terminal 4 (Verification and Monitoring):
+cd ~/IDR_DF
+bash lab/src/status_lab.sh
+bash start_live.sh 60
+The last command monitors the laboratory for 60 seconds without transmitting frames.
+Result files are stored in IDR_DF/results; new Wireshark captures are stored in lab/data.
+Do not rerun setup_lab.sh while the network is running. To stop the laboratory, close Wireshark and stop the client and access point in their respective terminals using Ctrl+C.
+The environment is designed for wireless-layer monitoring, not for providing internet access or DHCP services.
+
+Terminal 5 (attack):
+sudo -i
+sudo ip netns exec attacker bash
+aireplay-ng --deauth 10 -a <bssid> -c <client mac> -D wlan2
+
+4. Files and Results
+--------------------
+src/     V2 files only: analysis, monitoring, evaluation, and visualization.
+         temporal_rules.py is an internal component of V2, not a separate version.
+config/  Detection settings.
+lab/     Virtual WPA3-SAE laboratory, including its scripts and configuration files.
+tests/   Unit tests containing small internal samples used only to verify code logic.
+data/    Normal traffic recording, previously extracted features, and reference labels.
+results/ Initially empty; each run creates a separate results directory.
+report.html: The results dashboard inside each experiment directory. Open it in a web browser.
+reference_labels.csv: Contains the frame-number and classification columns from the supplied deu.csv file.
+Reference labels are not used to make detection decisions; they are a separate reference for subsequent evaluation.
+Do not pass reference_labels.csv directly to --truth, because the event-evaluation schema is different.
+
+5. Version Limitations
+----------------------
+The V2 detection logic has been preserved without modification. Installation and paths have been standardized, and a live launcher has been added to verify that the monitoring interface is virtual.
+Demo mode has been removed. Small samples remain only in tests to verify code correctness.
+Package verification: 9 out of 9 unit tests passed, and Bash syntax checks passed.
+Offline analysis using previously extracted features: 207,203 alerts and 19 no_anomaly decisions on the Deauth recording. The normal recording produced one unresolved event and no alerts. These counts do not represent overall detection accuracy.
+The same data was used during V2 development; independent validation and appropriate evaluation metrics are required.
+Installation and live capture on a fresh VM were not tested as part of this package verification, and the original raw Deauth.pcap file was unavailable.
+The package neither measures recovery nor performs automatic recovery.
